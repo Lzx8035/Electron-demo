@@ -1,0 +1,33 @@
+{
+  "name": "electron-next-demo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "bun@1.3.11",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n web,desktop -c blue,green \"bun run dev:web\" \"bun run dev:desktop\"",
+    "dev:web": "bun run --filter @demo/web dev",
+    "dev:desktop": "wait-on http-get://127.0.0.1:3000 && bun run --filter @demo/desktop dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "desktop:pack": "bun apps/desktop/scripts/require-production-url.ts && bun run build && bun run --filter @demo/desktop pack",
+    "desktop:pack:local": "bun apps/desktop/scripts/require-production-url.ts --local && EASYXAI_WEB_URL=http://127.0.0.1:3000 bun run build && bun run --filter @demo/desktop pack",
+    "desktop:dist": "bun apps/desktop/scripts/require-production-url.ts && bun run build && bun run --filter @demo/desktop dist",
+    "desktop:dist:mac": "bun apps/desktop/scripts/require-production-url.ts && bun run build && bun run --filter @demo/desktop dist:mac",
+    "desktop:dist:win": "bun apps/desktop/scripts/require-production-url.ts && bun run build && bun run --filter @demo/desktop dist:win"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "turbo": "^2.10.5",
+    "typescript": "^5.9.3",
+    "wait-on": "^8.0.4"
+  },
+  "trustedDependencies": [
+    "electron",
+    "esbuild",
+    "sharp"
+  ]
+}

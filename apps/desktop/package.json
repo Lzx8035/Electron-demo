@@ -1,0 +1,33 @@
+{
+  "name": "@demo/desktop",
+  "version": "0.1.0",
+  "description": "A secure Electron shell for an existing Next.js web application",
+  "author": "NexSea",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --publish never",
+    "dist:mac": "electron-builder --mac dmg zip --publish never",
+    "dist:win": "electron-builder --win nsis portable --publish never"
+  },
+  "dependencies": {
+    "@demo/shared-types": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.15",
+    "electron": "^43.1.1",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.0.5"
+  },
+  "trustedDependencies": [
+    "electron",
+    "esbuild"
+  ]
+}
