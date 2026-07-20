@@ -16,7 +16,7 @@ export function validateFilePath(value: unknown): string {
   return value;
 }
 
-export async function inspectFile(filePath: string): Promise<SelectedFile> {
+export async function inspectFile(filePath: string): Promise<Omit<SelectedFile, "grantId">> {
   const safePath = validateFilePath(filePath);
   const info = await stat(safePath);
   if (!info.isFile()) throw new Error("The selected path is not a file.");

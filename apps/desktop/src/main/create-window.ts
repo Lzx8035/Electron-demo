@@ -1,15 +1,13 @@
 import { join } from "node:path";
 import { BrowserWindow } from "electron";
 import { openSafeExternal } from "./ipc/system-handlers";
-
-const DEV_URL = "http://localhost:3000";
-const PRODUCTION_WEB_URL = __PRODUCTION_WEB_URL__ || undefined;
+import { APP_URL, IS_DEVELOPMENT, TRUSTED_ORIGIN } from "./config";
+import { registerDownloadManager } from "./downloads";
 
 function isAllowedAppUrl(rawUrl: string): boolean {
   try {
     const candidate = new URL(rawUrl);
-    const allowed = new URL(PRODUCTION_WEB_URL ?? DEV_URL);
-    return candidate.origin === allowed.origin;
+    return candidate.origin === TRUSTED_ORIGIN;
   } catch {
     return false;
   }
@@ -31,6 +29,7 @@ export async function createWindow(): Promise<BrowserWindow> {
   });
 
   window.once("ready-to-show", () => window.show());
+  registerDownloadManager(window.webContents.session);
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (isAllowedAppUrl(url)) return { action: "allow" };
     void openSafeExternal(url).catch(() => undefined);
@@ -42,8 +41,7 @@ export async function createWindow(): Promise<BrowserWindow> {
     void openSafeExternal(url).catch(() => undefined);
   });
 
-  const targetUrl = PRODUCTION_WEB_URL ?? DEV_URL;
-  await window.loadURL(targetUrl);
-  if (!PRODUCTION_WEB_URL) window.webContents.openDevTools({ mode: "detach" });
+  await window.loadURL(APP_URL);
+  if (IS_DEVELOPMENT) window.webContents.openDevTools({ mode: "detach" });
   return window;
 }

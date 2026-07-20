@@ -2,7 +2,7 @@
 
 import type { DragEvent } from "react";
 import { useEffect, useState } from "react";
-import type { SelectedFile, SystemInfo } from "@demo/shared-types";
+import type { DesktopTheme, LaunchContext, SelectedFile, SystemInfo } from "@demo/shared-types";
 
 const PREVIEW_LIMIT = 20_000;
 
@@ -16,16 +16,25 @@ export function DesktopDemo() {
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const [savedFile, setSavedFile] = useState<SelectedFile | null>(null);
+  const [theme, setTheme] = useState<DesktopTheme>("system");
+  const [secret, setSecret] = useState("");
+  const [storedSecret, setStoredSecret] = useState<string | null>(null);
+  const [storageAvailable, setStorageAvailable] = useState(false);
+  const [launchContext, setLaunchContext] = useState<LaunchContext | null>(null);
 
   useEffect(() => {
     const desktop = window.desktop;
     setIsElectron(desktop !== undefined);
     setReady(true);
     if (!desktop) return;
-    void Promise.all([desktop.app.getVersion(), desktop.system.getInfo()])
-      .then(([appVersion, info]) => {
+    void Promise.all([desktop.app.getVersion(), desktop.system.getInfo(), desktop.appearance.getTheme(), desktop.secureStorage.isAvailable(), desktop.app.getLaunchContext()])
+      .then(([appVersion, info, currentTheme, secureAvailable, context]) => {
         setVersion(appVersion);
         setSystemInfo(info);
+        setTheme(currentTheme);
+        setStorageAvailable(secureAvailable);
+        setLaunchContext(context);
       })
       .catch((cause: unknown) => setError(toMessage(cause)));
   }, []);
@@ -36,7 +45,7 @@ export function DesktopDemo() {
     setLoading(true);
     setError("");
     try {
-      const text = await desktop.files.readTextFile(file.path);
+      const text = await desktop.files.readGrantedFile(file.grantId);
       setPreview(text.slice(0, PREVIEW_LIMIT));
     } catch (cause) {
       setError(toMessage(cause));
@@ -72,14 +81,25 @@ export function DesktopDemo() {
     setLoading(true);
     setError("");
     try {
-      const paths = Array.from(event.dataTransfer.files, (file) => desktop.files.getPathForFile(file));
-      const files = await desktop.files.inspectDroppedFiles(paths);
+      const files = await desktop.files.inspectDroppedFiles(Array.from(event.dataTransfer.files));
       setSelectedFiles(files);
       if (files[0]) await readAndPreview(files[0]);
     } catch (cause) {
       setError(toMessage(cause));
       setLoading(false);
     }
+  }
+
+  async function runDesktop(action: () => Promise<void>): Promise<void> {
+    setError("");
+    try { await action(); } catch (cause) { setError(toMessage(cause)); }
+  }
+
+  async function savePreview(): Promise<void> {
+    const desktop = window.desktop;
+    if (!desktop) return;
+    const file = await desktop.files.saveTextFile({ suggestedName: "easyxai-demo.md", content: preview || "# EasyXAI Desktop\n\nSaved securely from Electron." });
+    setSavedFile(file);
   }
 
   const disabled = !ready || !isElectron || loading;
@@ -140,7 +160,7 @@ export function DesktopDemo() {
         <div className="status-grid">
           <div><span>Runtime</span><strong>{ready ? (isElectron ? "Electron" : "Browser") : "Detecting…"}</strong><small>{isElectron ? "Native bridge available" : "Web features only"}</small></div>
           <div><span>App version</span><strong>{version}</strong><small>Reported by Electron main</small></div>
-          <div><span>Bridge API</span><strong>{isElectron ? "v1" : "Unavailable"}</strong><small>Context-isolated preload</small></div>
+          <div><span>Bridge API</span><strong>{isElectron ? "v2" : "Unavailable"}</strong><small>Context-isolated preload</small></div>
         </div>
       </section>
 
@@ -170,6 +190,43 @@ export function DesktopDemo() {
         <div className="section-title"><span>04</span><div><h2>System information</h2><p>Runtime details are returned by Electron main—not browser globals.</p></div></div>
         {systemInfo ? <dl className="grid"><Info label="Platform" value={systemInfo.platform} /><Info label="Architecture" value={systemInfo.arch} /><Info label="Electron" value={systemInfo.versions.electron} /><Info label="Chrome" value={systemInfo.versions.chrome} /><Info label="Node" value={systemInfo.versions.node} /></dl> : <p className="empty">Unavailable in the browser.</p>}
         <button type="button" disabled={disabled} onClick={() => void window.desktop?.system.openExternal("https://www.electronjs.org/docs/latest/").catch((cause: unknown) => setError(toMessage(cause)))}>Open Electron documentation</button>
+      </section>
+
+      <section>
+        <div className="section-title"><span>05</span><div><h2>Save and downloads</h2><p>Save generated content with a native dialog, reveal it in Finder, or test managed downloads.</p></div></div>
+        <div className="button-row">
+          <button type="button" disabled={disabled} onClick={() => void runDesktop(savePreview)}>Save preview as…</button>
+          <button type="button" disabled={disabled || !savedFile} onClick={() => void runDesktop(() => window.desktop!.files.showItemInFolder(savedFile!.grantId))}>Show saved file</button>
+          <a className="secondary-action" href="/demo-download.txt" download>Download demo file</a>
+        </div>
+        <p className="empty">{savedFile ? `Saved: ${savedFile.path}` : "Nothing saved yet."}</p>
+      </section>
+
+      <section>
+        <div className="section-title"><span>06</span><div><h2>Desktop controls</h2><p>Notifications, native theme, window lifecycle and single-instance behavior.</p></div></div>
+        <div className="button-row">
+          <button type="button" disabled={disabled} onClick={() => void runDesktop(() => window.desktop!.notifications.show({ title: "EasyXAI", body: "Your desktop task is complete." }))}>Show notification</button>
+          <button type="button" disabled={disabled} onClick={() => void runDesktop(() => window.desktop!.window.minimize())}>Minimize</button>
+          <button type="button" disabled={disabled} onClick={() => void runDesktop(async () => { await window.desktop!.window.toggleMaximize(); })}>Toggle maximize</button>
+          <button type="button" disabled={disabled} onClick={() => void runDesktop(() => window.desktop!.window.close())}>Close window</button>
+        </div>
+        <label className="field">Native theme<select disabled={disabled} value={theme} onChange={(event) => { const next = event.target.value as DesktopTheme; setTheme(next); void runDesktop(() => window.desktop!.appearance.setTheme(next)); }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      </section>
+
+      <section>
+        <div className="section-title"><span>07</span><div><h2>OS-protected storage</h2><p>A demonstration secret encrypted through the operating system key store. Authentication cookies remain untouched.</p></div></div>
+        <label className="field">Demo secret<input disabled={disabled || !storageAvailable} value={secret} maxLength={256} onChange={(event) => setSecret(event.target.value)} placeholder="Stored with safeStorage" /></label>
+        <div className="button-row">
+          <button type="button" disabled={disabled || !storageAvailable} onClick={() => void runDesktop(() => window.desktop!.secureStorage.setDemoSecret(secret))}>Store securely</button>
+          <button type="button" disabled={disabled || !storageAvailable} onClick={() => void runDesktop(async () => setStoredSecret(await window.desktop!.secureStorage.getDemoSecret()))}>Read securely</button>
+          <button type="button" disabled={disabled || !storageAvailable} onClick={() => void runDesktop(async () => { await window.desktop!.secureStorage.clearDemoSecret(); setStoredSecret(null); })}>Clear</button>
+        </div>
+        <p className="empty">{storageAvailable ? `Stored value: ${storedSecret ?? "not read"}` : "OS encryption unavailable in this runtime."}</p>
+      </section>
+
+      <section>
+        <div className="section-title"><span>08</span><div><h2>Deep-link context</h2><p>The app registers easyxai:// links and focuses the existing instance.</p></div></div>
+        <code className="context-code">{launchContext ? JSON.stringify(launchContext) : "Launch with easyxai://task/demo-task to test."}</code>
       </section>
 
       <footer><span className="brand-mark">N</span><p>Electron shell proof of concept · Next.js UI remains the single source of truth.</p><a href="#">Back to top ↑</a></footer>

@@ -1,8 +1,21 @@
 export const IPC_CHANNELS = {
   APP_GET_VERSION: "app:get-version",
+  APP_GET_LAUNCH_CONTEXT: "app:get-launch-context",
   FILE_SELECT_TEXT: "files:select-text",
-  FILE_READ_TEXT: "files:read-text",
+  FILE_READ_GRANTED: "files:read-granted",
   FILE_INSPECT_DROPPED: "files:inspect-dropped",
+  FILE_SAVE_TEXT: "files:save-text",
+  FILE_SHOW_IN_FOLDER: "files:show-in-folder",
   SYSTEM_GET_INFO: "system:get-info",
-  SYSTEM_OPEN_EXTERNAL: "system:open-external"
+  SYSTEM_OPEN_EXTERNAL: "system:open-external",
+  NOTIFICATION_SHOW: "notifications:show",
+  WINDOW_MINIMIZE: "window:minimize",
+  WINDOW_TOGGLE_MAXIMIZE: "window:toggle-maximize",
+  WINDOW_CLOSE: "window:close",
+  APPEARANCE_GET_THEME: "appearance:get-theme",
+  APPEARANCE_SET_THEME: "appearance:set-theme",
+  SECURE_STORAGE_IS_AVAILABLE: "secure-storage:is-available",
+  SECURE_STORAGE_SET_DEMO: "secure-storage:set-demo",
+  SECURE_STORAGE_GET_DEMO: "secure-storage:get-demo",
+  SECURE_STORAGE_CLEAR_DEMO: "secure-storage:clear-demo"
 } as const;

@@ -13,6 +13,11 @@ files:
 asar: true
 compression: normal
 
+protocols:
+  - name: EasyXAI links
+    schemes:
+      - easyxai
+
 mac:
   category: public.app-category.productivity
   target:

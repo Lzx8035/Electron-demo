@@ -1,0 +1,3 @@
+EasyXAI Desktop managed download demo.
+
+This file was downloaded from the shared Next.js web application and observed by Electron's session download manager.

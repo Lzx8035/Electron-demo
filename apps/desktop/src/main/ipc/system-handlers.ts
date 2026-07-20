@@ -1,5 +1,6 @@
 import { ipcMain, shell } from "electron";
 import { IPC_CHANNELS, type SystemInfo } from "@demo/shared-types";
+import { assertTrustedSender } from "./security";
 
 function requireHttps(value: unknown): URL {
   if (typeof value !== "string") throw new Error("Invalid URL.");
@@ -13,7 +14,7 @@ export function openSafeExternal(value: unknown): Promise<void> {
 }
 
 export function registerSystemHandlers(): void {
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_INFO, (): SystemInfo => ({
+  ipcMain.handle(IPC_CHANNELS.SYSTEM_GET_INFO, (event): SystemInfo => { assertTrustedSender(event); return ({
     platform: process.platform,
     arch: process.arch,
     versions: {
@@ -21,6 +22,6 @@ export function registerSystemHandlers(): void {
       chrome: process.versions.chrome ?? "unknown",
       node: process.versions.node
     }
-  }));
-  ipcMain.handle(IPC_CHANNELS.SYSTEM_OPEN_EXTERNAL, (_event, url: unknown) => openSafeExternal(url));
+  }); });
+  ipcMain.handle(IPC_CHANNELS.SYSTEM_OPEN_EXTERNAL, (event, url: unknown) => { assertTrustedSender(event); return openSafeExternal(url); });
 }
